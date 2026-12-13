@@ -66,9 +66,12 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
   // 火焰前缘保底可见（最低档也有火苗，拖动时跟随滑块）。
   const slider01 = usable ? 0.15 + (rawValue / 100) * 0.85 : 0
 
+  // 模型决定火星配色：Pro 系走金色，其余（Flash 等）走紫色。
+  const isPro = /pro/i.test(current?.model ?? '')
+
   // WebGL fire: the front edge follows the slider; the CSS mask reveals it.
   const fireRef = useRef<HTMLCanvasElement | null>(null)
-  useWebglFire(fireRef, () => slider01, () => true)
+  useWebglFire(fireRef, () => slider01, () => true, () => (isPro ? 1 : 0))
 
   const maskP = Math.max(slider100 - 1.5, 0)
   const maskFade = Math.min(slider100 + 1.5, 100)
@@ -80,6 +83,13 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
       }
     : { opacity: 0 }
   const pointLightStyle: CSSProperties = { left: `${slider100}%`, top: '50%' }
+  // Pro 的光晕换金色；其余保持紫色（与火焰的 u_style 同步）。
+  const proPointLightStyle: CSSProperties = isPro
+    ? {
+        ...pointLightStyle,
+        background: 'radial-gradient(circle, rgba(255, 192, 90, 0.25) 0%, rgba(255, 176, 58, 0.09) 30%, rgba(255, 176, 58, 0.03) 55%, transparent 70%)',
+      }
+    : pointLightStyle
 
   /** 写入当前档位到会话（供拖动中节流调用）。 */
   const writeEffort = (v: number): void => {
@@ -173,7 +183,7 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
           ))}
         </div>
         <canvas ref={fireRef} className={efs('fire')} style={fireStyle} />
-        <div className={`${efs('pointLight')}${dragging ? ` ${efs('pointLightOn')}` : ''}`} style={pointLightStyle} />
+        <div className={`${efs('pointLight')}${dragging ? ` ${efs('pointLightOn')}` : ''}`} style={proPointLightStyle} />
         <input
           type="range"
           min={0}

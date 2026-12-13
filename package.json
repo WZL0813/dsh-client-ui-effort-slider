@@ -1,7 +1,7 @@
 {
   "name": "@wzl0813/dsh-client-ui-effort-slider",
   "description": "Standalone reasoning-effort slider for the DeepSeek Harness composer model menu: Off/Low/High/Max levels, a WebGL fire track and drag snapping, injected into the official model popup. Detects the client generation (0.1.5 through 0.3.x) and picks the right model-directory API by itself. Skin-agnostic.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

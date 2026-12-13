@@ -13,17 +13,21 @@ import { VERT, FRAG_SIM, FRAG_BLUR, FRAG_COMP } from './shaders.ts'
  * @param canvasRef - the track canvas.
  * @param getSlider - returns the current slider position in 0..1.
  * @param getActive - whether the fire should burn (panel open).
+ * @param getStyle - returns the palette bias: 0 purple (Flash), 1 gold (Pro).
  */
 export function useWebglFire(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   getSlider: () => number,
   getActive: () => boolean,
+  getStyle?: () => number,
 ): void {
   const sliderRef = useRef(0)
   const activeRef = useRef(false)
+  const styleRef = useRef(0)
   // Fresh values for the mount-time loop without re-running the effect.
   sliderRef.current = getSlider()
   activeRef.current = getActive()
+  styleRef.current = (getStyle ?? (() => 0))()
 
   // The mount-time effect owns the GL state; this ref lets a per-render
   // effect start the loop once the slider data arrives (the first render of
@@ -132,6 +136,7 @@ export function useWebglFire(
       U.simTime = gl.getUniformLocation(simProg, 'u_time')
       U.simSlider = gl.getUniformLocation(simProg, 'u_slider')
       U.simElapsed = gl.getUniformLocation(simProg, 'u_elapsed')
+      U.simStyle = gl.getUniformLocation(simProg, 'u_style')
       U.simBack = gl.getUniformLocation(simProg, 'u_back')
       U.blurDir = gl.getUniformLocation(blurProg, 'u_dir')
       U.blurExt = gl.getUniformLocation(blurProg, 'u_ext')
@@ -269,6 +274,7 @@ export function useWebglFire(
         gl.uniform1f(U.simTime, t * 0.001)
         gl.uniform1f(U.simSlider, springValue)
         gl.uniform1f(U.simElapsed, elapsed)
+        gl.uniform1f(U.simStyle, styleRef.current)
         gl.activeTexture(gl.TEXTURE0)
         gl.bindTexture(gl.TEXTURE_2D, simA.tex)
         gl.uniform1i(U.simBack, 0)

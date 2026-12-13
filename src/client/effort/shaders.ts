@@ -9,7 +9,7 @@ export const VERT = `#version 300 es
 export const FRAG_SIM = `#version 300 es
   precision highp float;
   in vec2 v_uv; out vec4 fc;
-  uniform float u_time, u_slider, u_elapsed;
+  uniform float u_time, u_slider, u_elapsed, u_style;
   uniform sampler2D u_back;
   float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   void main(){
@@ -62,7 +62,7 @@ export const FRAG_SIM = `#version 300 es
                 * (1.0 - sp) * (1.0 - sp) * es;
     float energy = bright * vf * (flame * 0.42 + rhythm * 0.38)
                  + flash * bright * vf * 0.55
-                 + spark * 0.7 * inZ;
+                 + spark * (0.7 + u_style * 0.7) * inZ;
     energy *= es * intensity;
     float edgeBase = exp(-pow((uv.x - front) * 18.0, 2.0));
     float ef1 = sin(uv.x * 45.0 + t * 20.0 * ts + h * 6.28) * 0.5 + 0.5;
@@ -74,16 +74,21 @@ export const FRAG_SIM = `#version 300 es
     float leadF    = sin(leadD * 100.0 + t * 20.0 * ts + h2 * 6.28) * 0.5 + 0.5;
     float leadSpark = leadZone * step(0.6, h2) * leadF * intensity * es * 0.5;
     float total = energy + edge + leadSpark;
-    vec3 ember = vec3(0.28, 0.10, 0.58);
-    vec3 wpur  = vec3(0.62, 0.32, 1.0);
-    vec3 wht   = vec3(1.0, 0.94, 0.98);
+    // u_style 0 = 紫色（Flash），1 = 金色（Pro）。整条火苗的色相、亮度与
+    // 滑块处的光晕都随之切换。
+    vec3 ember = mix(vec3(0.28, 0.10, 0.58), vec3(0.62, 0.18, 0.02), u_style);
+    vec3 wpur  = mix(vec3(0.62, 0.32, 1.0), vec3(1.00, 0.60, 0.10), u_style);
+    vec3 wht   = vec3(1.0, 0.96, 0.99);
+    vec3 cyan  = vec3(0.18, 0.76, 1.0);
     float temp = 1.0 - dn;
     vec3 col   = mix(ember, wpur, temp);
     col        = mix(col, wht, pow(temp, 4.5));
-    col       *= total;
+    col       *= total * (1.0 + u_style * 0.45);
+    float rim  = u_style * exp(-pow((uv.x - u_slider) * 5.0, 2.0)) * vf * intensity * es;
+    col += cyan * rim * 0.30;
     float pulse = sin(t * 2.8) * 0.15 + 1.0;
     float core  = exp(-pow((uv.x - u_slider) * 16.0, 2.0));
-    col += wht * core * 2.2 * pulse * intensity * es;
+    col += wht * core * 2.2 * pulse * intensity * es * (1.0 + u_style * 0.6);
     col += wpur * exp(-pow((uv.x - u_slider) * 3.5, 2.0)) * 0.12 * intensity * es;
     col *= cell;
     col *= fade_mask;
