@@ -8,9 +8,9 @@
  * keeps the stock control instead of losing both.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
-import { carrierOf, useEffortDirectory, type EffortApi, type EffortContext } from './api.ts'
+import { carrierOf, useEffortDirectory, type EffortApi, type EffortContext, type EffortSelection } from './api.ts'
+import { EFFORT_CSS, efs } from './styles.ts'
 import { useWebglFire } from './useWebglFire.ts'
-import css from './effort.module.css'
 
 /** Inline section props: owning session, resolved verbs, host context, ready verb. */
 export interface InlineEffortSectionProps {
@@ -35,10 +35,10 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
   const disabled = directory === null
   const rawCurrent = directory?.current ?? null
   // 无 current 时回退到第一个分组的第一模型（目录数据总是可用的）。
-  const fallback = directory !== null && directory.groups.length > 0 && directory.groups[0].models.length > 0
+  const fallback: EffortSelection | null = directory !== null && directory.groups.length > 0 && directory.groups[0].models.length > 0
     ? { provider: directory.groups[0].id, model: directory.groups[0].models[0].id }
     : null
-  const current = rawCurrent ?? fallback
+  const current: EffortSelection | null = rawCurrent ?? fallback
   const group = current === null ? undefined : directory?.groups.find((entry) => entry.id === current.provider)
   const model = group?.models.find((entry) => entry.id === current?.model)
   const efforts = model?.reasoning?.efforts ?? []
@@ -131,6 +131,8 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
       data-effort-inline="true"
       style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px 8px', borderTop: '1px solid var(--dsw-alias-border-l2,#2a3350)' }}
     >
+      {/* 样式随组件一起渲染：不依赖 document.head 里的全局标签，也不受它的生命周期影响。 */}
+      <style>{EFFORT_CSS}</style>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <span style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.02em', color: 'var(--dsw-alias-label-secondary,#9aa4c0)' }}>
           推理等级
@@ -138,20 +140,20 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
         {usable && level !== undefined ? (
           <span
             key={level.name}
-            className={`${css.status} ${css[`level${displayIndex}`] ?? ''} ${displayIndex === efforts.length - 1 ? css.statusGlow : ''}`}
+            className={`${efs('status')} ${efs(`level${displayIndex}`)} ${displayIndex === efforts.length - 1 ? efs('statusGlow') : ''}`}
           >
             {level.name}
           </span>
         ) : (
-          <span className={css.status}>—</span>
+          <span className={efs('status')}>—</span>
         )}
       </div>
       <div style={{ borderBottom: '1px dashed var(--dsw-alias-border-l2,#2a3350)', margin: '1px 0 4px' }} />
-      <div className={css.levelLabels}>
+      <div className={efs('levelLabels')}>
         {efforts.map((entry, labelIndex) => (
           <span
             key={entry.id}
-            className={`${css.levelLabel}${labelIndex === displayIndex ? ` ${css.levelLabelActive}` : ''}`}
+            className={`${efs('levelLabel')}${labelIndex === displayIndex ? ` ${efs('levelLabelActive')}` : ''}`}
             style={{ left: `${10 + (labelIndex / Math.max(efforts.length - 1, 1)) * 80}%` }}
           >
             {labelIndex === 0 ? 'Off' : labelIndex === efforts.length - 1 ? 'Max' : entry.name}
@@ -159,19 +161,19 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
         ))}
       </div>
       {/* 轨道无条件渲染：canvas 必须常驻 DOM，WebGL hook 才能在挂载时初始化。 */}
-      <div className={css.trackWrapper}>
-        <div className={css.trackBg} />
-        <div className={css.dotsLayer}>
+      <div className={efs('trackWrapper')}>
+        <div className={efs('trackBg')} />
+        <div className={efs('dotsLayer')}>
           {efforts.map((_, dotIndex) => (
             <span
               key={dotIndex}
-              className={`${css.dot}${dotIndex === displayIndex ? ` ${css.dotActive}` : ''}`}
+              className={`${efs('dot')}${dotIndex === displayIndex ? ` ${efs('dotActive')}` : ''}`}
               style={{ left: `${10 + (dotIndex / Math.max(efforts.length - 1, 1)) * 80}%` }}
             />
           ))}
         </div>
-        <canvas ref={fireRef} className={css.fire} style={fireStyle} />
-        <div className={`${css.pointLight}${dragging ? ` ${css.pointLightOn}` : ''}`} style={pointLightStyle} />
+        <canvas ref={fireRef} className={efs('fire')} style={fireStyle} />
+        <div className={`${efs('pointLight')}${dragging ? ` ${efs('pointLightOn')}` : ''}`} style={pointLightStyle} />
         <input
           type="range"
           min={0}
@@ -179,7 +181,7 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
           step={1}
           value={usable ? rawValue : 0}
           disabled={!usable}
-          className={`${css.range}${dragging ? ` ${css.rangeGlow}` : ''}`}
+          className={`${efs('range')}${dragging ? ` ${efs('rangeGlow')}` : ''}`}
           onInput={onInput}
           onPointerDown={() => setDragging(true)}
           onPointerUp={commit}
@@ -188,7 +190,7 @@ export function InlineEffortSection(props: InlineEffortSectionProps): ReactEleme
         />
       </div>
       {!usable && (
-        <div className={css.emptyOverlay}>
+        <div className={efs('emptyOverlay')}>
           {disabled ? '模型目录加载中…' : '当前模型不提供多档推理等级'}
         </div>
       )}

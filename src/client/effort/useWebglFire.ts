@@ -31,16 +31,22 @@ export function useWebglFire(
   const ensureLoopRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (canvas === null) {
+    const canvasOrNull = canvasRef.current
+    if (canvasOrNull === null) {
       console.warn('[effort-slider] fire: canvas not found')
       return
     }
-    const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: false, antialias: false })
-    if (gl === null) {
+    // 非空别名：下面的 helper 是 `function` 声明，TypeScript 不会把上面那次
+    // null 收窄带进声明体里（声明会被提升），显式定型一次最省事。
+    const canvas: HTMLCanvasElement = canvasOrNull
+    const glOrNull = canvas.getContext('webgl2', { preserveDrawingBuffer: false, antialias: false })
+    if (glOrNull === null) {
       console.warn('[effort-slider] fire: webgl2 context unavailable (browser GPU/hardware acceleration off?)')
       return
     }
+    // 非空的上下文别名：下面所有 helper 都在 null 分支 return 之后使用它，
+    // 显式收窄一次比让每个嵌套函数各自判断更省事。
+    const gl: WebGL2RenderingContext = glOrNull
 
     let rafId: number | null = null
     let resizeObserver: ResizeObserver | null = null

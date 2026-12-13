@@ -13,18 +13,20 @@ import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { InlineEffortSection } from './effort/InlineEffortSection.tsx'
-import { resolveEffortApi } from './effort/api.ts'
+import { createEffortHost } from './effort/api.ts'
 
 /**
- * 需要的客户端服务：sessions / connection 供旧宿主取模型目录，
- * remote 与 remote.session 是 0.1.5 起的正式通路，uiSession 是 0.1.7 起
- * 当前会话的唯一来源。
+ * Hard dependencies only: the services every supported client (0.1.5 through
+ * 0.3.x) provides. Anything newer — `remote.models`, `modelDirectories` — and
+ * the retired `connection` are opened as OPTIONAL child injections inside
+ * `createEffortHost`, because a hard `inject` on a service a host lacks parks
+ * the plugin forever and the slider would silently vanish.
  *
- * remote 与 remote.session 两个都必须声明：远程命名空间自身也是一个服务键，
- * 只声明 remote 时读 `.session` 仍会抛
- * "cannot get property \"remote.session\" without inject"。
+ * The remote namespaces are themselves service keys: `remote` and
+ * `remote.session` must both be declared here, or reading `.session` throws
+ * `cannot get property "remote.session" without inject`.
  */
-export const inject: string[] = ['connection', 'sessions', 'remote', 'remote.session', 'uiSession']
+export const inject: string[] = ['sessions', 'remote', 'remote.session', 'uiSession']
 
 /**
  * 当前会话 id，按宿主代次取。
@@ -62,6 +64,17 @@ function currentSessionId(ctx: ClientContext): string | undefined {
 export function apply(ctx: ClientContext): void {
   const body = document.body
   const inlineRoots = new Set<Root>()
+  // Resolves the directory/write verbs by client generation (see effort/api.ts).
+  const host = createEffortHost(ctx)
+
+  /** 这个菜单是不是官方模型菜单的**根面板**（同时有「模型」和「推理等级」两行）。 */
+  const isModelRootPane = (menu: HTMLElement): boolean => {
+    for (const cell of menu.querySelectorAll('button[role="menuitem"]')) {
+      const text = (cell.textContent ?? '').trim()
+      if (text.startsWith('推理等级') || text.startsWith('Effort')) return true
+    }
+    return false
+  }
 
   /** 隐藏官方「推理等级」入口 cell（二级菜单），仅在滑块确认可用后调用。 */
   const hideOfficialEffortCells = (menu: HTMLElement): void => {
@@ -103,8 +116,12 @@ export function apply(ctx: ClientContext): void {
     }
     const sessionId = currentSessionId(ctx)
     if (sessionId === undefined) return
-    const api = resolveEffortApi(ctx, sessionId)
-    if (api === undefined) return
+    const api = host.resolve(sessionId)
+    if (api === undefined) {
+      console.warn('[effort-slider] no model directory API on this client; host mode:', host.mode() ?? 'none')
+      return
+    }
+    console.log('[effort-slider] host mode:', api.mode)
     const container = document.createElement('div')
     container.dataset.effortInline = ''
     menu.appendChild(container)
@@ -125,10 +142,16 @@ export function apply(ctx: ClientContext): void {
 
   // 菜单一打开即注入：滑块区挂在菜单末尾，跨 root/模型面板常驻。
   // 模型切换保持官方二次点击流程，不做干预。
+  //
+  // 只认官方模型菜单的**根面板**：0.3.0 起同一个浮层会切成多个面板
+  // （模型列表是 role=group，推理等级列表是 role=menu），往面板里乱塞会把滑块
+  // 挂到模型清单下面。判据是「根面板里有推理等级那一行」，或滑块区已经在那儿了。
   const observer = new MutationObserver(() => {
-    for (const menu of document.querySelectorAll<HTMLElement>('[role="menu"]')) {
-      // 官方模型菜单带 aria-busy；其他菜单不匹配。
-      if (!menu.hasAttribute('aria-busy')) continue
+    for (const menu of document.querySelectorAll<HTMLElement>('[role="menu"], [data-model-menu]')) {
+      // 官方模型浮层带 aria-busy；0.3.0 还额外标了 data-model-menu，两者任一即可。
+      if (!menu.hasAttribute('aria-busy') && !menu.hasAttribute('data-model-menu')) continue
+      const injected = menu.querySelector('[data-effort-inline]') !== null
+      if (!injected && !isModelRootPane(menu)) continue
       mountInlineEffort(menu)
     }
   })
